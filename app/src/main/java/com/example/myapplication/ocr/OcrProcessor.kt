@@ -2,16 +2,23 @@ package com.example.myapplication.ocr
 
 import android.graphics.Bitmap
 import android.graphics.Rect
+import androidx.core.graphics.scale
 import com.example.myapplication.sudoku.OcrToken
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.suspendCancellableCoroutine
 
-object OcrProcessor {
+class OcrProcessor {
+    companion object {
+        private val DIGIT_REGEX = Regex("[1-9]")
+    }
+
     private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+
+    fun close() = recognizer.close()
 
     suspend fun process(bitmap: Bitmap, rotationDegrees: Int = 0): List<OcrToken> {
         val scaled = scaleBitmap(bitmap, 1024)
@@ -19,7 +26,7 @@ object OcrProcessor {
         val scaleY = bitmap.height.toFloat() / scaled.height
         val image = InputImage.fromBitmap(scaled, rotationDegrees)
 
-        return suspendCoroutine { cont ->
+        return suspendCancellableCoroutine { cont ->
             recognizer.process(image)
                 .addOnSuccessListener { text ->
                     val tokens = mutableListOf<OcrToken>()
@@ -27,7 +34,7 @@ object OcrProcessor {
                         for (line in block.lines) {
                             for (element in line.elements) {
                                 val t = element.text.trim()
-                                if (t.matches(Regex("[1-9]"))) {
+                                if (t.matches(DIGIT_REGEX)) {
                                     val box = element.boundingBox ?: continue
                                     val scaledBox = Rect(
                                         (box.left * scaleX).toInt(),
@@ -51,6 +58,6 @@ object OcrProcessor {
         val h = bitmap.height
         if (w <= maxSize && h <= maxSize) return bitmap
         val scale = maxSize.toFloat() / maxOf(w, h)
-        return Bitmap.createScaledBitmap(bitmap, (w * scale).toInt(), (h * scale).toInt(), true)
+        return bitmap.scale((w * scale).toInt(), (h * scale).toInt())
     }
 }

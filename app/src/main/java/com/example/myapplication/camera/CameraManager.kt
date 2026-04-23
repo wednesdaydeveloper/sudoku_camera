@@ -11,7 +11,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
-import kotlin.coroutines.suspendCoroutine
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 class CameraManager(
     private val context: Context,
@@ -32,10 +32,10 @@ class CameraManager(
         provider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, capture)
     }
 
-    suspend fun takePicture(): ImageProxy = suspendCoroutine { cont ->
+    suspend fun takePicture(): ImageProxy = suspendCancellableCoroutine { cont ->
         val capture = imageCapture ?: run {
             cont.resumeWithException(IllegalStateException("Camera not initialized"))
-            return@suspendCoroutine
+            return@suspendCancellableCoroutine
         }
         capture.takePicture(
             ContextCompat.getMainExecutor(context),
@@ -46,7 +46,7 @@ class CameraManager(
         )
     }
 
-    private suspend fun getCameraProvider(): ProcessCameraProvider = suspendCoroutine { cont ->
+    private suspend fun getCameraProvider(): ProcessCameraProvider = suspendCancellableCoroutine { cont ->
         ProcessCameraProvider.getInstance(context).also { future ->
             future.addListener(
                 {

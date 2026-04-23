@@ -13,17 +13,27 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.cancellation.CancellationException
 
 sealed class SudokuUiState {
     data object CameraReady : SudokuUiState()
     data object Processing : SudokuUiState()
-    data class Solved(val original: Array<IntArray>, val solved: Array<IntArray>) : SudokuUiState()
+    data class Solved(val original: Array<IntArray>, val solved: Array<IntArray>) : SudokuUiState() {
+        override fun equals(other: Any?): Boolean {
+            if (this === other) return true
+            if (other !is Solved) return false
+            return original.contentDeepEquals(other.original) && solved.contentDeepEquals(other.solved)
+        }
+        override fun hashCode(): Int = 31 * original.contentDeepHashCode() + solved.contentDeepHashCode()
+    }
     data class SolveError(val message: String) : SudokuUiState()
 }
 
 class SudokuViewModel : ViewModel() {
     private val _uiState = MutableStateFlow<SudokuUiState>(SudokuUiState.CameraReady)
     val uiState: StateFlow<SudokuUiState> = _uiState
+
+    private val ocrProcessor = OcrProcessor()
 
     fun onCaptureImage(imageProxy: ImageProxy) {
         _uiState.value = SudokuUiState.Processing
@@ -41,7 +51,7 @@ class SudokuViewModel : ViewModel() {
                 }
 
                 val tokens = withContext(Dispatchers.Default) {
-                    OcrProcessor.process(bitmap)
+                    ocrProcessor.process(bitmap)
                 }
 
                 if (tokens.size < 17) {
@@ -74,6 +84,7 @@ class SudokuViewModel : ViewModel() {
                     )
                 }
             } catch (e: Exception) {
+                if (e is CancellationException) throw e
                 _uiState.value = SudokuUiState.SolveError("処理中にエラーが発生しました\n再度お試しください")
             }
         }
@@ -81,5 +92,10 @@ class SudokuViewModel : ViewModel() {
 
     fun onRetry() {
         _uiState.value = SudokuUiState.CameraReady
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        ocrProcessor.close()
     }
 }

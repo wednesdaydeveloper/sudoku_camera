@@ -7,8 +7,6 @@ data class OcrToken(val digit: Int, val boundingBox: Rect)
 
 object GridParser {
     fun parse(tokens: List<OcrToken>): Array<IntArray>? {
-        if (tokens.size < 17) return null
-
         val cxList = tokens.map { (it.boundingBox.left + it.boundingBox.right) / 2f }
         val cyList = tokens.map { (it.boundingBox.top + it.boundingBox.bottom) / 2f }
 

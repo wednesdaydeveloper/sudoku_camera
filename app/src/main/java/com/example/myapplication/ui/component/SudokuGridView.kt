@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -28,10 +29,28 @@ fun SudokuGridView(
     val solvedColor = MaterialTheme.colorScheme.primary
     val gridColor = MaterialTheme.colorScheme.outline
 
+    val cluePaint = remember(clueColor) {
+        Paint().apply {
+            textAlign = Paint.Align.CENTER
+            isAntiAlias = true
+            color = clueColor.toArgb()
+            isFakeBoldText = true
+        }
+    }
+    val solvedPaint = remember(solvedColor) {
+        Paint().apply {
+            textAlign = Paint.Align.CENTER
+            isAntiAlias = true
+            color = solvedColor.toArgb()
+        }
+    }
+
     Canvas(modifier = modifier.aspectRatio(1f)) {
         val cellSize = size.width / 9f
+        cluePaint.textSize = cellSize * 0.6f
+        solvedPaint.textSize = cellSize * 0.55f
         drawGrid(cellSize, gridColor)
-        drawDigits(original, solved, cellSize, clueColor, solvedColor)
+        drawDigits(original, solved, cellSize, cluePaint, solvedPaint)
     }
 }
 
@@ -49,23 +68,9 @@ private fun DrawScope.drawDigits(
     original: Array<IntArray>,
     solved: Array<IntArray>,
     cellSize: Float,
-    clueColor: Color,
-    solvedColor: Color
+    cluePaint: Paint,
+    solvedPaint: Paint
 ) {
-    val cluePaint = Paint().apply {
-        textSize = cellSize * 0.6f
-        textAlign = Paint.Align.CENTER
-        isAntiAlias = true
-        color = clueColor.toArgb()
-        isFakeBoldText = true
-    }
-    val solvedPaint = Paint().apply {
-        textSize = cellSize * 0.55f
-        textAlign = Paint.Align.CENTER
-        isAntiAlias = true
-        color = solvedColor.toArgb()
-    }
-
     val fm = cluePaint.fontMetrics
     val textOffset = (fm.ascent + fm.descent) / 2f
 

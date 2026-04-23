@@ -36,7 +36,7 @@ class MainActivity : ComponentActivity() {
                                 modifier = Modifier.padding(padding)
                             )
                         is SudokuUiState.Processing ->
-                            ProcessingScreen()
+                            ProcessingScreen(modifier = Modifier.padding(padding))
                         is SudokuUiState.Solved ->
                             ResultScreen(
                                 state = s,

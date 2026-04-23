@@ -22,6 +22,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,11 +34,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.myapplication.camera.CameraManager
+import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -55,6 +60,7 @@ fun CameraScreen(
         )
     }
     var showSettings by remember { mutableStateOf(false) }
+    var showCaptureError by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -65,6 +71,18 @@ fun CameraScreen(
 
     LaunchedEffect(Unit) {
         if (!hasCameraPermission) permissionLauncher.launch(Manifest.permission.CAMERA)
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasCameraPermission = ContextCompat.checkSelfPermission(
+                    context, Manifest.permission.CAMERA
+                ) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     Box(modifier = modifier.fillMaxSize()) {
@@ -95,7 +113,10 @@ fun CameraScreen(
                             try {
                                 val image = cameraManager.takePicture()
                                 onImageCaptured(image)
-                            } catch (_: Exception) {}
+                            } catch (e: Exception) {
+                                if (e is CancellationException) throw e
+                                showCaptureError = true
+                            }
                         }
                     },
                     modifier = Modifier.size(72.dp),
@@ -103,6 +124,20 @@ fun CameraScreen(
                 ) {
                     Text("撮影", style = MaterialTheme.typography.labelLarge)
                 }
+            }
+            if (showCaptureError) {
+                LaunchedEffect(showCaptureError) {
+                    delay(2500)
+                    showCaptureError = false
+                }
+                Text(
+                    "撮影に失敗しました。再度お試しください",
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = 24.dp),
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
         } else if (showSettings) {
             Column(
@@ -131,9 +166,8 @@ private fun FramingOverlay(modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val padding = size.width * 0.08f
         val guideSize = size.width * 0.84f
-        val left = padding
         val top = (size.height - guideSize) / 2f
-        val right = left + guideSize
+        val right = padding + guideSize
         val bottom = top + guideSize
         val cornerLen = guideSize * 0.08f
         val strokeW = 4f
@@ -143,9 +177,9 @@ private fun FramingOverlay(modifier: Modifier = Modifier) {
             drawLine(color, Offset(cx, cy), Offset(cx + dx, cy), strokeW)
             drawLine(color, Offset(cx, cy), Offset(cx, cy + dy), strokeW)
         }
-        corner(left, top, cornerLen, cornerLen)
+        corner(padding, top, cornerLen, cornerLen)
         corner(right, top, -cornerLen, cornerLen)
-        corner(left, bottom, cornerLen, -cornerLen)
+        corner(padding, bottom, cornerLen, -cornerLen)
         corner(right, bottom, -cornerLen, -cornerLen)
     }
 }
