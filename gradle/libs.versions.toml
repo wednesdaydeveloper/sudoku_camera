@@ -8,7 +8,7 @@ lifecycleRuntimeKtx = "2.10.0"
 activityCompose = "1.13.0"
 kotlin = "2.3.20"
 composeBom = "2026.04.01"
-cameraX = "1.4.1"
+cameraX = "1.6.0"
 mlkitTextRec = "16.0.1"
 kotlinxCoroutines = "1.10.2"
 
