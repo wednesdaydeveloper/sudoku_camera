@@ -44,6 +44,7 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all {
+                it.maxHeapSize = "2048m"
                 it.extensions.configure(JacocoTaskExtension::class) {
                     isIncludeNoLocationClasses = true
                     excludes = listOf("jdk.internal.*")
