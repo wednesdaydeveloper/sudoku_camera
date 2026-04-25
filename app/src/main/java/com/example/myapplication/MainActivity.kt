@@ -29,10 +29,13 @@ class MainActivity : ComponentActivity() {
             MyApplicationTheme {
                 Scaffold(modifier = Modifier.fillMaxSize()) { padding ->
                     val state by viewModel.uiState.collectAsStateWithLifecycle()
+                    val detectedCount by viewModel.realtimeDigitCount.collectAsStateWithLifecycle()
                     when (val s = state) {
                         is SudokuUiState.CameraReady ->
                             CameraScreen(
                                 onImageCaptured = viewModel::onCaptureImage,
+                                onAnalyzeFrame = viewModel::analyzeFrame,
+                                detectedCount = detectedCount,
                                 modifier = Modifier.padding(padding)
                             )
                         is SudokuUiState.Processing ->

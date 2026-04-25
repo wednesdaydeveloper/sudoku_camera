@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.myapplication.ocr.OcrProcessor
 import com.example.myapplication.sudoku.GridParser
 import com.example.myapplication.sudoku.SudokuSolver
+import com.google.mlkit.vision.common.InputImage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -46,6 +47,26 @@ class SudokuViewModel(
 
     private val _uiState = MutableStateFlow<SudokuUiState>(SudokuUiState.CameraReady)
     val uiState: StateFlow<SudokuUiState> = _uiState
+
+    private val _realtimeDigitCount = MutableStateFlow(0)
+    val realtimeDigitCount: StateFlow<Int> = _realtimeDigitCount
+
+    fun analyzeFrame(image: InputImage, onComplete: () -> Unit) {
+        if (_uiState.value !is SudokuUiState.CameraReady) {
+            onComplete()
+            return
+        }
+        viewModelScope.launch {
+            try {
+                val count = ocrProcessor.countDigits(image)
+                _realtimeDigitCount.value = count
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+            } finally {
+                onComplete()
+            }
+        }
+    }
 
     fun onCaptureImage(imageProxy: ImageProxy) {
         _uiState.value = SudokuUiState.Processing
@@ -100,6 +121,7 @@ class SudokuViewModel(
     }
 
     fun onRetry() {
+        _realtimeDigitCount.value = 0
         _uiState.value = SudokuUiState.CameraReady
     }
 

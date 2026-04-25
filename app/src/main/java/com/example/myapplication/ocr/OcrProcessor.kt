@@ -33,6 +33,22 @@ class OcrProcessor(
 
     fun close() = recognizer.close()
 
+    suspend fun countDigits(image: InputImage): Int = suspendCancellableCoroutine { cont ->
+        recognizer.process(image)
+            .addOnSuccessListener { text ->
+                var count = 0
+                for (block in text.textBlocks) {
+                    for (line in block.lines) {
+                        for (element in line.elements) {
+                            if (element.text.trim().matches(DIGIT_REGEX)) count++
+                        }
+                    }
+                }
+                cont.resume(count)
+            }
+            .addOnFailureListener { e -> cont.resumeWithException(e) }
+    }
+
     suspend fun process(bitmap: Bitmap, rotationDegrees: Int = 0): List<OcrToken> {
         val scaled = bitmapScaler(bitmap, 1024)
         val scaleX = bitmap.width.toFloat() / scaled.width

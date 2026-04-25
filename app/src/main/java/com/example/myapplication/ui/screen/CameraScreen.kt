@@ -7,19 +7,25 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.OptIn as AndroidXOptIn
+import androidx.camera.core.ExperimentalGetImage
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.view.PreviewView
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -31,6 +37,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -41,13 +48,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.myapplication.camera.CameraManager
+import com.google.mlkit.vision.common.InputImage
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+private const val DETECTION_TARGET = 17
+
 @Composable
 fun CameraScreen(
     onImageCaptured: (ImageProxy) -> Unit,
+    onAnalyzeFrame: (InputImage, () -> Unit) -> Unit,
+    detectedCount: Int,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -61,6 +73,7 @@ fun CameraScreen(
     }
     var showSettings by remember { mutableStateOf(false) }
     var showCaptureError by remember { mutableStateOf(false) }
+    var torchOn by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -88,43 +101,58 @@ fun CameraScreen(
     Box(modifier = modifier.fillMaxSize()) {
         if (hasCameraPermission) {
             val cameraManager = remember { CameraManager(context, lifecycleOwner) }
+            val analyzer = remember(onAnalyzeFrame) { realtimeAnalyzer(onAnalyzeFrame) }
 
             AndroidView(
                 factory = { ctx ->
                     PreviewView(ctx).also { pv ->
-                        scope.launch { cameraManager.bindCamera(pv.surfaceProvider) }
+                        scope.launch { cameraManager.bindCamera(pv.surfaceProvider, analyzer) }
                     }
                 },
                 modifier = Modifier.fillMaxSize()
             )
 
-            FramingOverlay(modifier = Modifier.fillMaxSize())
-
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 48.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                FloatingActionButton(
-                    onClick = {
-                        scope.launch {
-                            try {
-                                val image = cameraManager.takePicture()
-                                onImageCaptured(image)
-                            } catch (e: Exception) {
-                                if (e is CancellationException) throw e
-                                showCaptureError = true
-                            }
-                        }
-                    },
-                    modifier = Modifier.size(72.dp),
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
-                ) {
-                    Text("撮影", style = MaterialTheme.typography.labelLarge)
-                }
+            DisposableEffect(cameraManager) {
+                onDispose { cameraManager.unbind() }
             }
+
+            FramingOverlay(detectedCount = detectedCount, modifier = Modifier.fillMaxSize())
+
+            DetectionBadge(
+                count = detectedCount,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 24.dp)
+            )
+
+            TorchToggle(
+                enabled = torchOn,
+                onToggle = {
+                    torchOn = !torchOn
+                    cameraManager.setTorch(torchOn)
+                },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 24.dp, end = 16.dp)
+            )
+
+            ShutterButton(
+                onClick = {
+                    scope.launch {
+                        try {
+                            val image = cameraManager.takePicture()
+                            onImageCaptured(image)
+                        } catch (e: Exception) {
+                            if (e is CancellationException) throw e
+                            showCaptureError = true
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 48.dp)
+            )
+
             if (showCaptureError) {
                 LaunchedEffect(showCaptureError) {
                     delay(2500)
@@ -134,7 +162,7 @@ fun CameraScreen(
                     "撮影に失敗しました。再度お試しください",
                     modifier = Modifier
                         .align(Alignment.TopCenter)
-                        .padding(top = 24.dp),
+                        .padding(top = 80.dp),
                     color = Color.White,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -161,8 +189,26 @@ fun CameraScreen(
     }
 }
 
+@AndroidXOptIn(ExperimentalGetImage::class)
+private fun realtimeAnalyzer(
+    onAnalyzeFrame: (InputImage, () -> Unit) -> Unit
+): ImageAnalysis.Analyzer = ImageAnalysis.Analyzer { proxy ->
+    val media = proxy.image
+    if (media == null) {
+        proxy.close()
+        return@Analyzer
+    }
+    val image = InputImage.fromMediaImage(media, proxy.imageInfo.rotationDegrees)
+    onAnalyzeFrame(image) { proxy.close() }
+}
+
 @Composable
-private fun FramingOverlay(modifier: Modifier = Modifier) {
+private fun FramingOverlay(detectedCount: Int, modifier: Modifier = Modifier) {
+    val ready = detectedCount >= DETECTION_TARGET
+    val color by animateColorAsState(
+        targetValue = if (ready) Color(0xFF4CAF50) else Color.White.copy(alpha = 0.85f),
+        label = "framingColor"
+    )
     Canvas(modifier = modifier) {
         val padding = size.width * 0.08f
         val guideSize = size.width * 0.84f
@@ -171,7 +217,6 @@ private fun FramingOverlay(modifier: Modifier = Modifier) {
         val bottom = top + guideSize
         val cornerLen = guideSize * 0.08f
         val strokeW = 4f
-        val color = Color.White.copy(alpha = 0.85f)
 
         fun corner(cx: Float, cy: Float, dx: Float, dy: Float) {
             drawLine(color, Offset(cx, cy), Offset(cx + dx, cy), strokeW)
@@ -181,5 +226,63 @@ private fun FramingOverlay(modifier: Modifier = Modifier) {
         corner(right, top, -cornerLen, cornerLen)
         corner(padding, bottom, cornerLen, -cornerLen)
         corner(right, bottom, -cornerLen, -cornerLen)
+    }
+}
+
+@Composable
+private fun DetectionBadge(count: Int, modifier: Modifier = Modifier) {
+    val ready = count >= DETECTION_TARGET
+    val container by animateColorAsState(
+        targetValue = if (ready) Color(0xFF4CAF50) else Color.Black.copy(alpha = 0.55f),
+        label = "badgeColor"
+    )
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.large,
+        color = container
+    ) {
+        Text(
+            text = "検出  $count / $DETECTION_TARGET",
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            color = Color.White,
+            style = MaterialTheme.typography.labelLarge
+        )
+    }
+}
+
+@Composable
+private fun TorchToggle(enabled: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val container = if (enabled) Color.White.copy(alpha = 0.92f) else Color.Black.copy(alpha = 0.55f)
+    val content = if (enabled) Color.Black else Color.White
+    Surface(
+        modifier = modifier
+            .size(56.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onToggle),
+        shape = CircleShape,
+        color = container
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text("ライト", color = content, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun ShutterButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(76.dp)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.92f))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(60.dp)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.primary)
+        )
     }
 }

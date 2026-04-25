@@ -8,7 +8,9 @@ import com.example.myapplication.sudoku.BoundingBox
 import com.example.myapplication.sudoku.GridParser
 import com.example.myapplication.sudoku.OcrToken
 import com.example.myapplication.sudoku.SudokuSolver
+import com.google.mlkit.vision.common.InputImage
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.just
 import io.mockk.mockk
@@ -201,6 +203,61 @@ class SudokuViewModelTest {
         vm.onCaptureImage(mockProxy())
 
         assertEquals(SudokuUiState.Processing, vm.uiState.value)
+    }
+
+    // ---- analyzeFrame() ----
+
+    @Test
+    fun `analyzeFrame - 検出数を realtimeDigitCount に反映し onComplete を呼ぶ`() {
+        val image = mockk<InputImage>()
+        coEvery { mockOcr.countDigits(image) } returns 7
+        var completed = false
+
+        vm.analyzeFrame(image) { completed = true }
+
+        assertEquals(7, vm.realtimeDigitCount.value)
+        assertTrue(completed)
+    }
+
+    @Test
+    fun `analyzeFrame - CameraReady 以外では OCR を呼ばず onComplete のみ呼ぶ`() {
+        coEvery { mockOcr.process(any()) } returns tokens(20)
+        every { GridParser.parse(any()) } returns sampleGrid
+        every { SudokuSolver.solve(any()) } returns sampleSolved
+        vm.onCaptureImage(mockProxy())
+        assertTrue(vm.uiState.value is SudokuUiState.Solved)
+
+        val image = mockk<InputImage>()
+        var completed = false
+        vm.analyzeFrame(image) { completed = true }
+
+        assertTrue(completed)
+        assertEquals(0, vm.realtimeDigitCount.value)
+        coVerify(exactly = 0) { mockOcr.countDigits(image) }
+    }
+
+    @Test
+    fun `analyzeFrame - 例外発生時もカウントは更新せず onComplete を呼ぶ`() {
+        val image = mockk<InputImage>()
+        coEvery { mockOcr.countDigits(image) } throws RuntimeException("boom")
+        var completed = false
+
+        vm.analyzeFrame(image) { completed = true }
+
+        assertTrue(completed)
+        assertEquals(0, vm.realtimeDigitCount.value)
+    }
+
+    @Test
+    fun `onRetry - realtimeDigitCount を 0 にリセットする`() {
+        val image = mockk<InputImage>()
+        coEvery { mockOcr.countDigits(image) } returns 5
+        vm.analyzeFrame(image) {}
+        assertEquals(5, vm.realtimeDigitCount.value)
+
+        vm.onRetry()
+
+        assertEquals(0, vm.realtimeDigitCount.value)
     }
 
     // ---- onCleared() ----
