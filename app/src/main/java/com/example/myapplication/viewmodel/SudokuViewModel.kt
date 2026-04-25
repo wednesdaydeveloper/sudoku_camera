@@ -4,7 +4,10 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import androidx.camera.core.ImageProxy
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.myapplication.ocr.OcrProcessor
 import com.example.myapplication.sudoku.GridParser
 import com.example.myapplication.sudoku.SudokuSolver
@@ -103,5 +106,13 @@ class SudokuViewModel(
     override fun onCleared() {
         super.onCleared()
         ocrProcessor.close()
+    }
+
+    companion object {
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                SudokuViewModel(OcrProcessor())
+            }
+        }
     }
 }

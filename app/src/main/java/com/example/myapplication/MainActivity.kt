@@ -20,7 +20,7 @@ import com.example.myapplication.viewmodel.SudokuUiState
 import com.example.myapplication.viewmodel.SudokuViewModel
 
 class MainActivity : ComponentActivity() {
-    private val viewModel: SudokuViewModel by viewModels()
+    private val viewModel: SudokuViewModel by viewModels { SudokuViewModel.Factory }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
