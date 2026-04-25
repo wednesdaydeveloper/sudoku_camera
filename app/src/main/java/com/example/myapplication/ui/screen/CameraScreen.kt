@@ -41,26 +41,31 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import android.content.Context
 import com.example.myapplication.camera.CameraManager
 import com.google.mlkit.vision.common.InputImage
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private const val DETECTION_TARGET = 17
+internal const val DETECTION_TARGET = 17
 
 @Composable
 fun CameraScreen(
     onImageCaptured: (ImageProxy) -> Unit,
     onAnalyzeFrame: (InputImage, () -> Unit) -> Unit,
     detectedCount: Int,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    cameraManagerFactory: (Context, LifecycleOwner) -> CameraManager = { ctx, owner -> CameraManager(ctx, owner) }
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -100,7 +105,7 @@ fun CameraScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         if (hasCameraPermission) {
-            val cameraManager = remember { CameraManager(context, lifecycleOwner) }
+            val cameraManager = remember { cameraManagerFactory(context, lifecycleOwner) }
             val analyzer = remember(onAnalyzeFrame) { realtimeAnalyzer(onAnalyzeFrame) }
 
             AndroidView(
@@ -190,7 +195,7 @@ fun CameraScreen(
 }
 
 @AndroidXOptIn(ExperimentalGetImage::class)
-private fun realtimeAnalyzer(
+internal fun realtimeAnalyzer(
     onAnalyzeFrame: (InputImage, () -> Unit) -> Unit
 ): ImageAnalysis.Analyzer = ImageAnalysis.Analyzer { proxy ->
     val media = proxy.image
@@ -275,6 +280,7 @@ private fun ShutterButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
             .size(76.dp)
             .clip(CircleShape)
             .background(Color.White.copy(alpha = 0.92f))
+            .semantics { contentDescription = "撮影する" }
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {

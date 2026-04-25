@@ -77,7 +77,7 @@ private val sampleSolved = arrayOf(
 
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
-private fun ResultScreenPreview() {
+internal fun ResultScreenPreview() {
     MyApplicationTheme {
         Surface {
             ResultScreen(

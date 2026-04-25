@@ -91,7 +91,7 @@ private fun DrawScope.drawDigits(
 
 @Preview(showBackground = true)
 @Composable
-private fun SudokuGridViewPreview() {
+internal fun SudokuGridViewPreview() {
     val original = arrayOf(
         intArrayOf(5, 3, 0, 0, 7, 0, 0, 0, 0),
         intArrayOf(6, 0, 0, 1, 9, 5, 0, 0, 0),

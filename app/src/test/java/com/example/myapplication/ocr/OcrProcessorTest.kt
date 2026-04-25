@@ -25,9 +25,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-@Ignore("ML Kit Text.Element cannot be retransformed by MockK — slow, run manually")
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], manifest = Config.NONE)
+@Config(sdk = [36])
 class OcrProcessorTest {
 
     private val fakeInputImage = mockk<InputImage>(relaxed = true)
@@ -172,6 +171,51 @@ class OcrProcessorTest {
         assertEquals(20, tokens[0].boundingBox.top)
         assertEquals(40, tokens[0].boundingBox.right)
         assertEquals(40, tokens[0].boundingBox.bottom)
+    }
+
+    // ---- countDigits() ----
+
+    @Test
+    fun `countDigits - 数字だけをカウントする`() = runBlocking {
+        val text = makeText("5" to Rect(0, 0, 10, 10), "8" to Rect(0, 0, 10, 10), "X" to Rect(0, 0, 10, 10))
+        val recognizer = mockRecognizer(makeTask(onSuccess = { it.onSuccess(text) }))
+
+        val count = OcrProcessor(recognizer, fakeInputImageFactory, identityScaler)
+            .countDigits(fakeInputImage)
+
+        assertEquals(2, count)
+    }
+
+    @Test
+    fun `countDigits - boundingBox が null でも数字ならカウントする`() = runBlocking {
+        val text = makeText("7" to null, "9" to Rect(0, 0, 10, 10))
+        val recognizer = mockRecognizer(makeTask(onSuccess = { it.onSuccess(text) }))
+
+        val count = OcrProcessor(recognizer, fakeInputImageFactory, identityScaler)
+            .countDigits(fakeInputImage)
+
+        assertEquals(2, count)
+    }
+
+    @Test
+    fun `countDigits - テキスト無しなら 0 を返す`() = runBlocking {
+        val mockText = mockk<Text>()
+        every { mockText.textBlocks } returns emptyList()
+        val recognizer = mockRecognizer(makeTask(onSuccess = { it.onSuccess(mockText) }))
+
+        val count = OcrProcessor(recognizer, fakeInputImageFactory, identityScaler)
+            .countDigits(fakeInputImage)
+
+        assertEquals(0, count)
+    }
+
+    @Test(expected = Exception::class)
+    fun `countDigits - ML Kit 失敗時に例外をスローする`(): Unit = runBlocking {
+        val recognizer = mockRecognizer(
+            makeTask(onFailure = { it.onFailure(RuntimeException("boom")) })
+        )
+        OcrProcessor(recognizer, fakeInputImageFactory, identityScaler)
+            .countDigits(fakeInputImage)
     }
 
     // ---- close() ----

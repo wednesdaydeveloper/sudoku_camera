@@ -46,7 +46,7 @@ fun ErrorScreen(
 
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
-private fun ErrorScreenPreview() {
+internal fun ErrorScreenPreview() {
     MyApplicationTheme {
         Surface {
             ErrorScreen(

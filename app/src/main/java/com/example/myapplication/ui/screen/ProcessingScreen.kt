@@ -31,6 +31,6 @@ fun ProcessingScreen(modifier: Modifier = Modifier) {
 
 @Preview(showBackground = true, showSystemUi = true)
 @Composable
-private fun ProcessingScreenPreview() {
+internal fun ProcessingScreenPreview() {
     MyApplicationTheme { Surface { ProcessingScreen() } }
 }
