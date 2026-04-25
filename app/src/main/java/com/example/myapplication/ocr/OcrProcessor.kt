@@ -80,5 +80,4 @@ class OcrProcessor(
                 .addOnFailureListener { e -> cont.resumeWithException(e) }
         }
     }
-
 }

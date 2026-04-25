@@ -102,7 +102,7 @@ class SudokuViewModelTest {
     @Test
     fun `onRetry - 状態を CameraReady にリセットする`() {
         every { GridParser.parse(any()) } returns null
-        coEvery { mockOcr.process(any()) } returns tokens(9)
+        coEvery { mockOcr.process(any()) } returns tokens(17)
         vm.onCaptureImage(mockProxy())
         vm.onRetry()
         assertSame(SudokuUiState.CameraReady, vm.uiState.value)
@@ -126,7 +126,7 @@ class SudokuViewModelTest {
 
     @Test
     fun `onCaptureImage - rotation != 0 のとき回転処理を経由して解答成功する`() {
-        coEvery { mockOcr.process(any()) } returns tokens(9)
+        coEvery { mockOcr.process(any()) } returns tokens(17)
         every { GridParser.parse(any()) } returns sampleGrid
         every { SudokuSolver.solve(any()) } returns sampleSolved
 
@@ -138,13 +138,13 @@ class SudokuViewModelTest {
     // ---- onCaptureImage() - トークン不足 ----
 
     @Test
-    fun `onCaptureImage - トークン数が 9 未満で SolveError になる`() {
-        coEvery { mockOcr.process(any()) } returns tokens(8)
+    fun `onCaptureImage - トークン数が 17 未満で SolveError になる`() {
+        coEvery { mockOcr.process(any()) } returns tokens(16)
 
         vm.onCaptureImage(mockProxy())
 
         val state = vm.uiState.value as SudokuUiState.SolveError
-        assertTrue(state.message.contains("8個"))
+        assertTrue(state.message.contains("16個"))
     }
 
     @Test
@@ -161,7 +161,7 @@ class SudokuViewModelTest {
 
     @Test
     fun `onCaptureImage - GridParser が null を返すと SolveError になる`() {
-        coEvery { mockOcr.process(any()) } returns tokens(9)
+        coEvery { mockOcr.process(any()) } returns tokens(17)
         every { GridParser.parse(any()) } returns null
 
         vm.onCaptureImage(mockProxy())
@@ -174,7 +174,7 @@ class SudokuViewModelTest {
 
     @Test
     fun `onCaptureImage - SudokuSolver が null を返すと SolveError になる`() {
-        coEvery { mockOcr.process(any()) } returns tokens(9)
+        coEvery { mockOcr.process(any()) } returns tokens(17)
         every { GridParser.parse(any()) } returns sampleGrid
         every { SudokuSolver.solve(any()) } returns null
 

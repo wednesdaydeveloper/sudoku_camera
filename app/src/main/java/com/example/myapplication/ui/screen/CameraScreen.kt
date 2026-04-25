@@ -57,6 +57,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+//  数独（9×9）のヒントの数の最小値は、数学的に17個であると証明されています。16個以下のヒントでは、解が一つに定まらず、必ず2通り以上の答えが存在してしまいます。
 internal const val DETECTION_TARGET = 17
 
 @Composable

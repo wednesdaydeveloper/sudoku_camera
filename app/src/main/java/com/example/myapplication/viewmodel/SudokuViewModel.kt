@@ -11,6 +11,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.myapplication.ocr.OcrProcessor
 import com.example.myapplication.sudoku.GridParser
 import com.example.myapplication.sudoku.SudokuSolver
+import com.example.myapplication.ui.screen.DETECTION_TARGET
 import com.google.mlkit.vision.common.InputImage
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -84,7 +85,7 @@ class SudokuViewModel(
                     ocrProcessor.process(bitmap)
                 }
 
-                if (tokens.size < 9) {
+                if (tokens.size < DETECTION_TARGET) {
                     _uiState.value = SudokuUiState.SolveError(
                         "数字の検出が少なすぎます（${tokens.size}個）\n明るい場所で数独全体が写るよう撮影してください"
                     )
