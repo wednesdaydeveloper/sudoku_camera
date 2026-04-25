@@ -1,30 +1,43 @@
 package com.example.myapplication.ocr
 
 import android.graphics.Bitmap
-import android.graphics.Rect
 import androidx.core.graphics.scale
+import com.example.myapplication.sudoku.BoundingBox
 import com.example.myapplication.sudoku.OcrToken
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
-class OcrProcessor {
+class OcrProcessor(
+    private val recognizer: TextRecognizer,
+    private val inputImageFactory: (Bitmap, Int) -> InputImage = { b, r -> InputImage.fromBitmap(b, r) },
+    private val bitmapScaler: (Bitmap, Int) -> Bitmap = { bitmap, maxSize ->
+        val w = bitmap.width
+        val h = bitmap.height
+        if (w <= maxSize && h <= maxSize) bitmap
+        else {
+            val scale = maxSize.toFloat() / maxOf(w, h)
+            bitmap.scale((w * scale).toInt(), (h * scale).toInt())
+        }
+    }
+) {
+    constructor() : this(TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS))
+
     companion object {
         private val DIGIT_REGEX = Regex("[1-9]")
     }
 
-    private val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-
     fun close() = recognizer.close()
 
     suspend fun process(bitmap: Bitmap, rotationDegrees: Int = 0): List<OcrToken> {
-        val scaled = scaleBitmap(bitmap, 1024)
+        val scaled = bitmapScaler(bitmap, 1024)
         val scaleX = bitmap.width.toFloat() / scaled.width
         val scaleY = bitmap.height.toFloat() / scaled.height
-        val image = InputImage.fromBitmap(scaled, rotationDegrees)
+        val image = inputImageFactory(scaled, rotationDegrees)
 
         return suspendCancellableCoroutine { cont ->
             recognizer.process(image)
@@ -36,13 +49,12 @@ class OcrProcessor {
                                 val t = element.text.trim()
                                 if (t.matches(DIGIT_REGEX)) {
                                     val box = element.boundingBox ?: continue
-                                    val scaledBox = Rect(
+                                    tokens.add(OcrToken(t.toInt(), BoundingBox(
                                         (box.left * scaleX).toInt(),
                                         (box.top * scaleY).toInt(),
                                         (box.right * scaleX).toInt(),
                                         (box.bottom * scaleY).toInt()
-                                    )
-                                    tokens.add(OcrToken(t.toInt(), scaledBox))
+                                    )))
                                 }
                             }
                         }
@@ -53,11 +65,4 @@ class OcrProcessor {
         }
     }
 
-    private fun scaleBitmap(bitmap: Bitmap, maxSize: Int): Bitmap {
-        val w = bitmap.width
-        val h = bitmap.height
-        if (w <= maxSize && h <= maxSize) return bitmap
-        val scale = maxSize.toFloat() / maxOf(w, h)
-        return bitmap.scale((w * scale).toInt(), (h * scale).toInt())
-    }
 }

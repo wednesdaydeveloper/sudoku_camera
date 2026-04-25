@@ -9,22 +9,32 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.LifecycleOwner
+import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.Executor
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.suspendCancellableCoroutine
 
 class CameraManager(
     private val context: Context,
-    private val lifecycleOwner: LifecycleOwner
+    private val lifecycleOwner: LifecycleOwner,
+    private val executor: Executor,
+    private val getCameraProviderFuture: (Context) -> ListenableFuture<ProcessCameraProvider> =
+        ProcessCameraProvider::getInstance,
+    private val previewBuilderFactory: () -> Preview.Builder = { Preview.Builder() },
+    private val imageCaptureBuilderFactory: () -> ImageCapture.Builder = { ImageCapture.Builder() }
 ) {
+    constructor(context: Context, lifecycleOwner: LifecycleOwner) :
+        this(context, lifecycleOwner, ContextCompat.getMainExecutor(context))
+
     private var imageCapture: ImageCapture? = null
 
     suspend fun bindCamera(surfaceProvider: Preview.SurfaceProvider) {
         val provider = getCameraProvider()
-        val preview = Preview.Builder().build().also {
+        val preview = previewBuilderFactory().build().also {
             it.surfaceProvider = surfaceProvider
         }
-        val capture = ImageCapture.Builder()
+        val capture = imageCaptureBuilderFactory()
             .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
             .build()
         imageCapture = capture
@@ -38,7 +48,7 @@ class CameraManager(
             return@suspendCancellableCoroutine
         }
         capture.takePicture(
-            ContextCompat.getMainExecutor(context),
+            executor,
             object : ImageCapture.OnImageCapturedCallback() {
                 override fun onCaptureSuccess(image: ImageProxy) = cont.resume(image)
                 override fun onError(exception: ImageCaptureException) = cont.resumeWithException(exception)
@@ -47,12 +57,12 @@ class CameraManager(
     }
 
     private suspend fun getCameraProvider(): ProcessCameraProvider = suspendCancellableCoroutine { cont ->
-        ProcessCameraProvider.getInstance(context).also { future ->
+        getCameraProviderFuture(context).also { future ->
             future.addListener(
                 {
                     try { cont.resume(future.get()) } catch (e: Exception) { cont.resumeWithException(e) }
                 },
-                ContextCompat.getMainExecutor(context)
+                executor
             )
         }
     }

@@ -1,9 +1,13 @@
 package com.example.myapplication.sudoku
 
-import android.graphics.Rect
 import kotlin.math.roundToInt
 
-data class OcrToken(val digit: Int, val boundingBox: Rect)
+data class BoundingBox(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+    val width: Int get() = right - left
+    val height: Int get() = bottom - top
+}
+
+data class OcrToken(val digit: Int, val boundingBox: BoundingBox)
 
 object GridParser {
     fun parse(tokens: List<OcrToken>): Array<IntArray>? {
@@ -18,13 +22,13 @@ object GridParser {
         val cellWidth = if (maxCx - minCx > 0f) {
             (maxCx - minCx) / 8f
         } else {
-            val medW = tokens.map { it.boundingBox.width().toFloat() }.sorted().let { it[it.size / 2] }
+            val medW = tokens.map { it.boundingBox.width.toFloat() }.sorted().let { it[it.size / 2] }
             medW
         }
         val cellHeight = if (maxCy - minCy > 0f) {
             (maxCy - minCy) / 8f
         } else {
-            val medH = tokens.map { it.boundingBox.height().toFloat() }.sorted().let { it[it.size / 2] }
+            val medH = tokens.map { it.boundingBox.height.toFloat() }.sorted().let { it[it.size / 2] }
             medH
         }
 

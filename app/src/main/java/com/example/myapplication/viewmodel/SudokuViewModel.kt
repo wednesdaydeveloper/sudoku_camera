@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.myapplication.ocr.OcrProcessor
 import com.example.myapplication.sudoku.GridParser
 import com.example.myapplication.sudoku.SudokuSolver
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,11 +30,20 @@ sealed class SudokuUiState {
     data class SolveError(val message: String) : SudokuUiState()
 }
 
-class SudokuViewModel : ViewModel() {
+class SudokuViewModel(
+    private val ocrProcessor: OcrProcessor,
+    private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val rotateBitmap: (Bitmap, Int) -> Bitmap = { bitmap, degrees ->
+        if (degrees != 0) {
+            val matrix = Matrix().apply { postRotate(degrees.toFloat()) }
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        } else bitmap
+    }
+) : ViewModel() {
+    constructor() : this(OcrProcessor())
+
     private val _uiState = MutableStateFlow<SudokuUiState>(SudokuUiState.CameraReady)
     val uiState: StateFlow<SudokuUiState> = _uiState
-
-    private val ocrProcessor = OcrProcessor()
 
     fun onCaptureImage(imageProxy: ImageProxy) {
         _uiState.value = SudokuUiState.Processing
@@ -43,25 +53,22 @@ class SudokuViewModel : ViewModel() {
 
         viewModelScope.launch {
             try {
-                val bitmap = withContext(Dispatchers.Default) {
-                    if (rotationDegrees != 0) {
-                        val matrix = Matrix().apply { postRotate(rotationDegrees.toFloat()) }
-                        Bitmap.createBitmap(rawBitmap, 0, 0, rawBitmap.width, rawBitmap.height, matrix, true)
-                    } else rawBitmap
+                val bitmap = withContext(defaultDispatcher) {
+                    rotateBitmap(rawBitmap, rotationDegrees)
                 }
 
-                val tokens = withContext(Dispatchers.Default) {
+                val tokens = withContext(defaultDispatcher) {
                     ocrProcessor.process(bitmap)
                 }
 
-                if (tokens.size < 17) {
+                if (tokens.size < 9) {
                     _uiState.value = SudokuUiState.SolveError(
                         "数字の検出が少なすぎます（${tokens.size}個）\n明るい場所で数独全体が写るよう撮影してください"
                     )
                     return@launch
                 }
 
-                val grid = withContext(Dispatchers.Default) {
+                val grid = withContext(defaultDispatcher) {
                     GridParser.parse(tokens)
                 }
 
@@ -72,7 +79,7 @@ class SudokuViewModel : ViewModel() {
                     return@launch
                 }
 
-                val solved = withContext(Dispatchers.Default) {
+                val solved = withContext(defaultDispatcher) {
                     SudokuSolver.solve(grid)
                 }
 
