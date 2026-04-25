@@ -40,7 +40,6 @@ class SudokuViewModel(
         } else bitmap
     }
 ) : ViewModel() {
-    constructor() : this(OcrProcessor())
 
     private val _uiState = MutableStateFlow<SudokuUiState>(SudokuUiState.CameraReady)
     val uiState: StateFlow<SudokuUiState> = _uiState

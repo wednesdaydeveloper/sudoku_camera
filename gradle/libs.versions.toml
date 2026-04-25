@@ -12,8 +12,8 @@ cameraX = "1.6.0"
 mlkitTextRec = "16.0.1"
 kotlinxCoroutines = "1.10.2"
 playServicesTasks = "18.4.1"
-mockk = "1.13.17"
-robolectric = "4.14.1"
+mockk = "1.14.9"
+robolectric = "4.16.1"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
